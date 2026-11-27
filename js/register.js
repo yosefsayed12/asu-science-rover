@@ -26,7 +26,7 @@ window.COMPETITION_CONFIG = {
   
       {
           id: "tuesday",
-          day: "الثلاثاء",
+          day: "الخميس",
           label: "11 ظهرًا - 4 مساءً",
           start: "11:00",
           end: "16:00"
