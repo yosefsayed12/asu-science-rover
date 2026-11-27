@@ -77,8 +77,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // Event Activities
     if (event.activities?.length) {
 
-        detailActivities.innerHTML = event.activities.map(activity => `
-            <div class="activity-item">
+        detailActivities.innerHTML = event.activities.map(activity => 
+            `<div class="activity-item">
                 <i class="fas fa-check-circle"></i>
                 <span>${activity}</span>
             </div>

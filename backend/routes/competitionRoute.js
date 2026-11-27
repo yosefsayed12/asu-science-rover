@@ -12,7 +12,10 @@ router.post("/", async (req, res) => {
             academicYear,
             program,
             isMember,
-            college
+            college,
+            period,
+            periodTime,
+            arrivalTime
         } = req.body;
 
         const message = 
@@ -25,6 +28,9 @@ router.post("/", async (req, res) => {
 🔬 الشعبة / البرنامج: ${program}
 📧 لكلية : ${college}
 ⛺ فرد في العشيرة :${isMember}
+⏰ اليوم الي هيجي فيه:${period}
+⏰ الفترة الي هيجي فيها:${periodTime}
+⏰ الساعة الي هيجي فيها:${arrivalTime}
  `;
 
         await sendTelegramMessage(message);
