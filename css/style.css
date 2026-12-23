@@ -1694,3 +1694,90 @@ body.modal-open {
         font-size: 18px;
     }
 }
+
+
+/* ===== اللجان النوعية: كارت متساوي + أيقونة لكل لجنة + زرار حقيقي ===== */
+.type-of-comittee{
+    align-items: stretch;
+}
+
+.comit{
+    padding: 62px 30px 30px;
+}
+
+.comit-icon{
+    position: absolute;
+    top: -35px;
+    width: 5rem;
+    height: 5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background-color: #211736;
+    border: 1.5px solid rgba(244, 196, 48, 0.45);
+    color: #F4C430;
+    font-size: 1.6rem;
+    line-height: 1;
+    transition: border-color .3s ease, box-shadow .3s ease;
+}
+
+.comit-icon img {
+    width: 80%;
+    height: 80%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
+}
+
+.comit:hover .comit-icon{
+    border-color: #F4C430;
+    box-shadow: 0 0 18px rgba(244, 196, 48, 0.25);
+}
+
+.type-of-comittee .comit > span{
+    margin-bottom: 14px;
+}
+
+.comit .more-btn{
+    margin-top: auto;
+    align-self: center;
+    width: auto;
+    height: auto;
+    min-width: 9.5rem;
+    padding: 11px 26px;
+    background-color: transparent;
+    color: #F4C430;
+    border: 1.5px solid rgba(244, 196, 48, 0.55);
+    border-radius: 10px;
+    font-family: "Cairo", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .25s ease, color .25s ease, border-color .25s ease;
+}
+
+.comit .more-btn:hover,
+.comit .more-btn:focus-visible{
+    background-color: #F4C430;
+    border-color: #F4C430;
+    color: #161022;
+    text-decoration: none;
+}
+
+@media (max-width: 1100px) and (min-width: 950px){
+    .type-of-comittee{
+        row-gap: 65px;
+    }
+}
+
+@media (max-width: 500px){
+    .comit-icon{
+        top: -30px;
+        width: 4.2rem;
+        height: 4.2rem;
+        font-size: 1.35rem;
+    }
+}
