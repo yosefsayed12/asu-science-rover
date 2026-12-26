@@ -5,6 +5,16 @@ const aiCloseBtn = document.getElementById("aiCloseBtn");
 const aiForm = document.getElementById("aiForm");
 const aiInput = document.getElementById("aiInput");
 const aiMessages = document.getElementById("aiMessages");
+const aiSendBtn = document.getElementById("aiSendBtn");
+
+// ========================================
+// Settings
+// ========================================
+
+const AI_API_URL = "https://asu-science-rover-3o4z.vercel.app/api/ai/ask";
+
+// آخر 6 رسائل بنبعتها مع السؤال عشان الشات يفتكر المحادثة
+const MAX_HISTORY_MESSAGES = 6;
 
 let anonymousUserId = localStorage.getItem("anonymousUserId");
 
@@ -17,54 +27,148 @@ if (!anonymousUserId) {
     );
 }
 
-aiChatBtn.addEventListener("click", () => {
+// تاريخ المحادثة (بيتبعت مع كل سؤال)
+const chatHistory = [];
 
-    aiChatBox.classList.add("active");
-
-    aiInput.focus();
-});
+let isStreaming = false;
 
 
-aiCloseBtn.addEventListener("click", () => {
+// ========================================
+// Markdown بسيط
+// (بنعمل escape الأول، وبعدين نحوّل ** و - و ` لعناصر HTML)
+// ========================================
 
-    aiChatBox.classList.remove("active");
-});
+function escapeHtml(text) {
+
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+function renderInline(text) {
+
+    return text
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/__(.+?)__/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function renderMarkdown(raw) {
+
+    // شيل حروف التطويل (ـ) اللي بتطلع شكلها بايظ
+    const text = String(raw || "").replace(/\u0640/g, "");
+
+    const lines = escapeHtml(text).split(/\r?\n/);
+
+    const html = [];
+
+    let listType = null;
+    let paragraph = [];
+
+    function flushParagraph() {
+        if (paragraph.length) {
+            html.push(
+                `<p>${paragraph.map(renderInline).join("<br>")}</p>`
+            );
+            paragraph = [];
+        }
+    }
+
+    function closeList() {
+        if (listType) {
+            html.push(`</${listType}>`);
+            listType = null;
+        }
+    }
+
+    for (const line of lines) {
+
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+            flushParagraph();
+            closeList();
+            continue;
+        }
+
+        const bullet = trimmed.match(/^[-*•]\s+(.*)$/);
+
+        if (bullet) {
+            flushParagraph();
+
+            if (listType !== "ul") {
+                closeList();
+                html.push("<ul>");
+                listType = "ul";
+            }
+
+            html.push(`<li>${renderInline(bullet[1])}</li>`);
+            continue;
+        }
+
+        const ordered = trimmed.match(/^\d+[.)]\s+(.*)$/);
+
+        if (ordered) {
+            flushParagraph();
+
+            if (listType !== "ol") {
+                closeList();
+                html.push("<ol>");
+                listType = "ol";
+            }
+
+            html.push(`<li>${renderInline(ordered[1])}</li>`);
+            continue;
+        }
+
+        const heading = trimmed.match(/^#{1,6}\s+(.*)$/);
+
+        if (heading) {
+            flushParagraph();
+            closeList();
+            html.push(
+                `<div class="md-heading">${renderInline(heading[1])}</div>`
+            );
+            continue;
+        }
+
+        closeList();
+        paragraph.push(trimmed);
+    }
+
+    flushParagraph();
+    closeList();
+
+    return html.join("");
+}
 
 
-// function addMessage(message, type) {
+// ========================================
+// UI Helpers
+// ========================================
 
-//     const messageContainer = document.createElement("div");
+if (aiChatBtn && aiChatBox) {
 
-//     messageContainer.classList.add(
-//         "ai-message",
-//         type
-//     );
+    aiChatBtn.addEventListener("click", () => {
 
+        aiChatBox.classList.add("active");
 
-//     const icon = document.createElement("span");
+        if (aiInput) {
+            aiInput.focus();
+        }
+    });
+}
 
-//     icon.classList.add("message-icon");
+if (aiCloseBtn && aiChatBox) {
 
-//     icon.textContent =
-//         type === "bot" ? "🤖" : "👤";
+    aiCloseBtn.addEventListener("click", () => {
 
+        aiChatBox.classList.remove("active");
+    });
+}
 
-//     const bubble = document.createElement("div");
-
-//     bubble.classList.add("message-bubble");
-
-//     bubble.textContent = message;
-
-
-//     messageContainer.appendChild(icon);
-
-//     messageContainer.appendChild(bubble);
-
-//     aiMessages.appendChild(messageContainer);
-
-//     aiMessages.scrollTop =
-//         aiMessages.scrollHeight;
-// }
 
 function addMessage(message, type) {
 
@@ -89,7 +193,12 @@ function addMessage(message, type) {
 
     bubble.classList.add("message-bubble");
 
-    bubble.textContent = message;
+    // رسائل البوت بتتعرض كـHTML بسيط، رسائل المستخدم كنص عادي
+    if (type === "bot") {
+        bubble.innerHTML = renderMarkdown(message);
+    } else {
+        bubble.textContent = message;
+    }
 
     messageContainer.appendChild(icon);
     messageContainer.appendChild(bubble);
@@ -102,6 +211,16 @@ function addMessage(message, type) {
     // مهم جدًا للـ Streaming
     return bubble;
 }
+
+
+function updateBotMessage(bubble, text) {
+
+    bubble.innerHTML = renderMarkdown(text);
+
+    aiMessages.scrollTop =
+        aiMessages.scrollHeight;
+}
+
 
 function showTyping() {
 
@@ -116,7 +235,7 @@ function showTyping() {
     typingMessage.id = "typingMessage";
 
 
-    typingMessage.innerHTML =` 
+    typingMessage.innerHTML = ` 
         <span class="message-icon"><i class="fa-solid fa-robot" style="color: rgb(86, 84, 87)"></i></span>
 
         <div class="message-bubble">
@@ -144,70 +263,32 @@ function removeTyping() {
     }
 }
 
-// aiForm.addEventListener("submit", async (event) => {
 
-//     event.preventDefault();
+function setStreaming(value) {
 
-//     const message = aiInput.value.trim();
+    isStreaming = value;
 
-//     if (!message) {
-//         return;
-//     }
+    if (aiInput) {
+        aiInput.disabled = value;
+    }
 
-//     addMessage(message, "user");
-//     aiInput.value = "";
+    if (aiSendBtn) {
+        aiSendBtn.disabled = value;
+    }
+}
 
-//     showTyping();
 
-//     try {
-
-//         const response = await fetch(
-//             "http://localhost:3000/api/ai/ask",
-//             {
-//                 method: "POST",
-
-//                 headers: {
-//                     "Content-Type": "application/json",
-//                     "x-anonymous-user-id": anonymousUserId
-//                 },
-
-//                 body: JSON.stringify({
-//                     question: message
-//                 })
-//             }
-//         );
-
-//         const data = await response.json();
-
-//         removeTyping();
-
-//         if (!response.ok) {
-//             addMessage(
-//                 data.message || "حصل خطأ، حاول تاني."
-//             );
-//             return;
-//         }
-
-//         addMessage(
-//             data.answer,
-//             "ai"
-//         );
-
-//     } catch (error) {
-
-//         console.error("AI Request Error:", error);
-
-//         removeTyping();
-
-//         addMessage(
-//             "حصل خطأ في الاتصال بالسيرفر، حاول تاني."
-//         );
-//     }
-// });
+// ========================================
+// Send Question
+// ========================================
 
 aiForm.addEventListener("submit", async (event) => {
 
     event.preventDefault();
+
+    if (isStreaming) {
+        return;
+    }
 
     const message = aiInput.value.trim();
 
@@ -219,11 +300,12 @@ aiForm.addEventListener("submit", async (event) => {
     aiInput.value = "";
 
     showTyping();
+    setStreaming(true);
 
     try {
 
         const response = await fetch(
-            "https://asu-science-rover-3o4z.vercel.app/api/ai/ask",
+            AI_API_URL,
             {
                 method: "POST",
 
@@ -233,7 +315,8 @@ aiForm.addEventListener("submit", async (event) => {
                 },
 
                 body: JSON.stringify({
-                    question: message
+                    question: message,
+                    history: chatHistory.slice(-MAX_HISTORY_MESSAGES)
                 })
             }
         );
@@ -245,13 +328,18 @@ aiForm.addEventListener("submit", async (event) => {
 
         if (!response.ok) {
 
-            const data = await response.json();
+            let errorMessage = "حصل خطأ، حاول تاني.";
+
+            try {
+                const data = await response.json();
+                errorMessage = data.message || errorMessage;
+            } catch (error) {
+                // الرد مش JSON، بنسيب الرسالة الافتراضية
+            }
 
             removeTyping();
 
-            addMessage(
-                data.message || "حصل خطأ، حاول تاني."
-            );
+            addMessage(errorMessage, "bot");
 
             return;
         }
@@ -270,10 +358,6 @@ aiForm.addEventListener("submit", async (event) => {
         let aiMessage = "";
         let aiMessageElement = null;
 
-
-        // ================================
-        // Read Chunks
-        // ================================
 
         while (true) {
 
@@ -309,13 +393,37 @@ aiForm.addEventListener("submit", async (event) => {
             // Update AI Message
             // ============================
 
-            aiMessageElement.textContent =
-                aiMessage;
+            updateBotMessage(aiMessageElement, aiMessage);
         }
 
 
         // Finish decoding
         aiMessage += decoder.decode();
+
+
+        if (aiMessageElement) {
+            updateBotMessage(aiMessageElement, aiMessage);
+        }
+
+
+        // ================================
+        // Save To History
+        // ================================
+
+        if (aiMessage.trim()) {
+
+            chatHistory.push(
+                { role: "user", content: message },
+                { role: "assistant", content: aiMessage.trim() }
+            );
+
+            if (chatHistory.length > MAX_HISTORY_MESSAGES * 2) {
+                chatHistory.splice(
+                    0,
+                    chatHistory.length - (MAX_HISTORY_MESSAGES * 2)
+                );
+            }
+        }
 
     } catch (error) {
 
@@ -327,15 +435,31 @@ aiForm.addEventListener("submit", async (event) => {
         removeTyping();
 
         addMessage(
-            "حصل خطأ في الاتصال بالسيرفر، حاول تاني."
+            "حصل خطأ في الاتصال بالسيرفر، حاول تاني.",
+            "bot"
         );
+
+    } finally {
+
+        removeTyping();
+        setStreaming(false);
+
+        aiInput.focus();
     }
 
 });
 
+
 // ================================================
-closeBtn = document.querySelector("#closeBtn");
-bubble = document.querySelector(".bubble");
-closeBtn.addEventListener("click", () => {
-    bubble.style.display = "none";
-})
+// فقاعة الترحيب
+// ================================================
+
+const bubbleCloseBtn = document.querySelector("#closeBtn");
+const welcomeBubble = document.querySelector(".bubble");
+
+if (bubbleCloseBtn && welcomeBubble) {
+
+    bubbleCloseBtn.addEventListener("click", () => {
+        welcomeBubble.style.display = "none";
+    });
+}

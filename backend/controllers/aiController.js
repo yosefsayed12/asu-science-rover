@@ -1,83 +1,23 @@
-// const { askAI } = require("../services/aiService");
+const { askAI, BUSY_MESSAGE, ERROR_MESSAGE } = require("../services/aiService");
 
+// ========================================
+// Settings
+// ========================================
 
-// // ========================================
-// // Ask AI
-// // ========================================
-
-// async function ask(req, res) {
-
-//     try {
-
-//         const { question } = req.body;
-
-
-//         // ================================
-//         // Validate Question
-//         // ================================
-
-//         if (
-//             !question ||
-//             typeof question !== "string" ||
-//             !question.trim()
-//         ) {
-
-//             return res.status(400).json({
-//                 success: false,
-//                 message: "من فضلك اكتب سؤالك.",
-//             });
-//         }
-
-
-//         // ================================
-//         // Ask AI Service
-//         // ================================
-
-//         const result =
-//             await askAI(question.trim());
-
-
-//         // ================================
-//         // Send Response
-//         // ================================
-
-//         return res.status(200).json({
-//             success: true,
-//             ...result,
-//         });
-
-//     } catch (error) {
-
-//         console.error(
-//             "AI Controller Error:",
-//             error
-//         );
-
-//         return res.status(500).json({
-//             success: false,
-//             message:
-//                 "حصل خطأ أثناء معالجة السؤال.",
-//         });
-//     }
-// }
-
-
-// module.exports = {
-//     ask,
-// };
-
-const { askAI } = require("../services/aiService");
+const MAX_QUESTION_CHARS = 500;
 
 
 // ========================================
-// Ask AI
+// Ask AI (Streaming)
 // ========================================
 
 async function ask(req, res) {
 
+    let sentAny = false;
+
     try {
 
-        const { question } = req.body;
+        const { question, history } = req.body || {};
 
 
         // ================================
@@ -96,9 +36,19 @@ async function ask(req, res) {
             });
         }
 
+        const trimmedQuestion = question.trim();
+
+        if (trimmedQuestion.length > MAX_QUESTION_CHARS) {
+
+            return res.status(400).json({
+                success: false,
+                message: `سؤالك طويل شوية. اختصره في ${MAX_QUESTION_CHARS} حرف وجرب تاني.`,
+            });
+        }
+
 
         // ================================
-        // Prepare Streaming Response
+        // Streaming Headers
         // ================================
 
         res.setHeader(
@@ -107,18 +57,14 @@ async function ask(req, res) {
         );
 
         res.setHeader(
-            "Transfer-Encoding",
-            "chunked"
-        );
-
-        res.setHeader(
             "Cache-Control",
-            "no-cache"
+            "no-cache, no-transform"
         );
 
+        // مهم على Vercel عشان الرد يتبعت جزء جزء مش مرة واحدة
         res.setHeader(
-            "Connection",
-            "keep-alive"
+            "X-Accel-Buffering",
+            "no"
         );
 
 
@@ -127,10 +73,12 @@ async function ask(req, res) {
         // ================================
 
         await askAI(
-            question.trim(),
+            trimmedQuestion,
             (chunk) => {
+                sentAny = true;
                 res.write(chunk);
-            }
+            },
+            history
         );
 
 
@@ -144,16 +92,48 @@ async function ask(req, res) {
 
         console.error(
             "AI Controller Error:",
-            error
+            error?.message || error
         );
+
+
+        // ================================
+        // Server Busy
+        // ================================
+
+        if (error.code === "BUSY") {
+
+            if (!res.headersSent) {
+                return res.status(429).json({
+                    success: false,
+                    message: BUSY_MESSAGE,
+                });
+            }
+
+            return res.end();
+        }
+
+
+        // ================================
+        // Error Before Streaming
+        // ================================
 
         if (!res.headersSent) {
 
-            return res.status(500).json({
+            return res.status(503).json({
                 success: false,
-                message:
-                    "حصل خطأ أثناء معالجة السؤال.",
+                message: "الخدمة مش متاحة دلوقتي. جرب تاني بعد لحظة.",
             });
+        }
+
+
+        // ================================
+        // Error In The Middle
+        // ================================
+
+        if (!sentAny) {
+            res.write(ERROR_MESSAGE);
+        } else {
+            res.write(`\n\n${ERROR_MESSAGE}`);
         }
 
         res.end();

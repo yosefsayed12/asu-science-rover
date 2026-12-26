@@ -524,3 +524,62 @@
         font-size: 13px;
     }
 }
+
+/* =========================
+   Markdown داخل الرسائل
+========================= */
+
+.message-bubble {
+    overflow-wrap: anywhere;
+}
+
+.message-bubble p {
+    margin: 0 0 8px;
+}
+
+.message-bubble p:last-child {
+    margin-bottom: 0;
+}
+
+.message-bubble ul,
+.message-bubble ol {
+    margin: 0 0 8px;
+    padding-inline-start: 20px;
+}
+
+.message-bubble li {
+    margin-bottom: 4px;
+}
+
+.message-bubble li:last-child {
+    margin-bottom: 0;
+}
+
+.message-bubble strong {
+    color: #d8bd63;
+    font-weight: 700;
+}
+
+.message-bubble code {
+    background: rgba(216, 189, 99, 0.14);
+    padding: 1px 5px;
+    border-radius: 5px;
+    font-size: 13px;
+}
+
+.message-bubble .md-heading {
+    color: #d8bd63;
+    font-weight: 700;
+    margin: 0 0 6px;
+}
+
+
+/* =========================
+   Input أثناء انتظار الرد
+========================= */
+
+.ai-chat-input input:disabled,
+.ai-chat-input button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

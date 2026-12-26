@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "build:events": "node scripts/build-events-knowledge.mjs",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
